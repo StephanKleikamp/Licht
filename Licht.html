@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Graphics Demos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: black;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #overlay {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+            color: rgba(255,255,255,0.7);
+            font-family: 'Courier New', monospace;
+            font-size: clamp(11px, 2.5vw, 14px);
+            text-align: center;
+            pointer-events: none;
+            transition: opacity 1.5s;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="overlay"></div>
+    <script>
+        // =========================================================
+        //  Canvas & globale Hilfsfunktionen
+        // =========================================================
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        document.body.appendChild(canvas);
+        const overlay = document.getElementById('overlay');
+
+        let width, height, centerX, centerY;
+        let sc = 1;
+
+        function resize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            canvas.width = w;
+            canvas.height = h;
+            canvas.style.width = w + 'px';
+            canvas.style.height = h + 'px';
+            width = w;
+            height = h;
+            centerX = w / 2;
+            centerY = h / 2;
+            sc = Math.min(w, h) / 600;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+        // Auch bei Orientierungswechsel auf Mobilgeräten
+        window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+
+        let colorShift = 0;
+
+        function hsl(hue, sat, light, alpha = 1) {
+            return `hsla(${((hue % 360) + 360) % 360}, ${sat}%, ${light}%, ${alpha})`;
+        }
+
+        // =========================================================
+        //  Demo 1 — Milkdrop Lavalampe (Original)
+        // =========================================================
+        const milkdrop = {
+            name: 'Milkdrop Lavalampe',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                // Spiraltunnel
+                const numRings = 25, numPoints = 64;
+                for (let r = numRings; r >= 1; r--) {
+                    const rp = r / numRings;
+                    const baseR = rp * Math.max(width, height) * 0.8;
+                    ctx.beginPath();
+                    for (let i = 0; i <= numPoints; i++) {
+                        const a = (i / numPoints) * Math.PI * 2;
+                        const w1 = Math.sin(a * 3 + frame * 0.02) * 30 * rp;
+                        const w2 = Math.cos(a * 5 - frame * 0.015) * 20 * rp;
+                        const w3 = Math.sin(a * 7 + frame * 0.025 + r * 0.3) * 15 * rp;
+                        const d = baseR + w1 + w2 + w3;
+                        const sa = a + frame * 0.008 * (1 + (1 - rp) * 2);
+                        const x = centerX + d * Math.cos(sa);
+                        const y = centerY + d * Math.sin(sa);
+                        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.strokeStyle = hsl(colorShift * 0.4 + r * 15 + frame * 0.3,
+                        70 + 30 * Math.sin(frame * 0.01 + r * 0.5),
+                        30 + 25 * Math.sin(frame * 0.012 + r * 0.3),
+                        0.4 + 0.3 * rp);
+                    ctx.lineWidth = 1 + rp * 2;
+                    ctx.stroke();
+                }
+
+                // Strahlen
+                for (let i = 0; i < 48; i++) {
+                    const a = (i / 48) * Math.PI * 2 + frame * 0.005 + Math.sin(frame * 0.018 + i * 0.8) * 0.15;
+                    const d = Math.max(width, height) * 0.7 * (0.5 + 0.5 * Math.sin(frame * 0.012 + i * 0.25));
+                    const x = centerX + d * Math.cos(a), y = centerY + d * Math.sin(a);
+                    const h = (colorShift * 0.5 + i * 12) % 360;
+                    const grad = ctx.createLinearGradient(centerX, centerY, x, y);
+                    grad.addColorStop(0, hsl(h, 80, 50, 0));
+                    grad.addColorStop(0.3, hsl(h, 80, 50, 0.25));
+                    grad.addColorStop(1, hsl(h, 80, 50, 0));
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = 1.5 + Math.sin(frame * 0.02 + i) * 0.8;
+                    ctx.beginPath(); ctx.moveTo(centerX, centerY); ctx.lineTo(x, y); ctx.stroke();
+                }
+
+                // Glow-Blobs
+                for (let i = 0; i < 12; i++) {
+                    const ba = i * (Math.PI * 2 / 12) + frame * (0.006 + i * 0.001);
+                    const d = sc * (120 + 80 * Math.sin(frame * 0.008 + i * 1.2) + 60 * Math.cos(frame * 0.011 + i * 0.7));
+                    const x = centerX + d * Math.cos(ba) + sc * 40 * Math.sin(frame * 0.015 + i);
+                    const y = centerY + d * Math.sin(ba) + sc * 30 * Math.cos(frame * 0.013 + i * 1.5);
+                    const br = sc * (20 + 15 * Math.sin(frame * 0.01 + i * 0.8));
+                    const h = (colorShift * 0.6 + i * 30) % 360;
+                    for (const [s, al] of [[4, .03], [2.5, .08], [1.5, .15], [1, .6], [.5, .9]]) {
+                        const rr = br * s;
+                        const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+                        g.addColorStop(0, hsl(h, 90, 65, al));
+                        g.addColorStop(0.5, hsl(h + 20, 80, 50, al * 0.5));
+                        g.addColorStop(1, hsl(h, 70, 30, 0));
+                        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+
+                // Zentraler Glow
+                const ps = sc * (80 + 40 * Math.sin(frame * 0.015));
+                const g = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, ps * 3);
+                g.addColorStop(0, hsl(colorShift * 0.8, 100, 80, 0.4));
+                g.addColorStop(0.3, hsl(colorShift * 0.8 + 40, 90, 60, 0.15));
+                g.addColorStop(0.7, hsl(colorShift * 0.8 + 80, 80, 40, 0.05));
+                g.addColorStop(1, 'transparent');
+                ctx.fillStyle = g; ctx.beginPath(); ctx.arc(centerX, centerY, ps * 3, 0, Math.PI * 2); ctx.fill();
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 2 — Plasma (klassischer Demoscene-Effekt)
+        // =========================================================
+        const plasma = {
+            name: 'Plasma',
+            imgData: null,
+            draw(frame) {
+                if (!this.imgData || this.imgData.width !== width || this.imgData.height !== height) {
+                    this.imgData = ctx.createImageData(width, height);
+                }
+                const data = this.imgData.data;
+                const t = frame * 0.03;
+                const step = 2; // Pixelgröße für Performance
+
+                for (let y = 0; y < height; y += step) {
+                    for (let x = 0; x < width; x += step) {
+                        const v1 = Math.sin(x * 0.02 + t);
+                        const v2 = Math.sin(y * 0.02 + t * 0.7);
+                        const v3 = Math.sin((x * 0.02 + y * 0.02) + t * 0.5);
+                        const cx = x - centerX, cy = y - centerY;
+                        const v4 = Math.sin(Math.sqrt(cx * cx + cy * cy) * 0.03 - t);
+                        const v = (v1 + v2 + v3 + v4) * 0.25;
+
+                        const r = Math.floor(128 + 128 * Math.sin(v * Math.PI + t * 0.5));
+                        const g = Math.floor(128 + 128 * Math.sin(v * Math.PI + 2.094 + t * 0.3));
+                        const b = Math.floor(128 + 128 * Math.sin(v * Math.PI + 4.188 + t * 0.7));
+
+                        for (let dy = 0; dy < step && y + dy < height; dy++) {
+                            for (let dx = 0; dx < step && x + dx < width; dx++) {
+                                const idx = ((y + dy) * width + (x + dx)) * 4;
+                                data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(this.imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 3 — Starfield (3D-Sternenhimmel)
+        // =========================================================
+        const starfield = {
+            name: 'Starfield',
+            stars: [],
+            init() {
+                this.stars = [];
+                for (let i = 0; i < 600; i++) {
+                    this.stars.push(this.newStar());
+                }
+            },
+            newStar() {
+                return {
+                    x: (Math.random() - 0.5) * 2000,
+                    y: (Math.random() - 0.5) * 2000,
+                    z: Math.random() * 2000,
+                };
+            },
+            draw(frame) {
+                if (this.stars.length === 0) this.init();
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.fillRect(0, 0, width, height);
+
+                const speed = 8 + 4 * Math.sin(frame * 0.005);
+
+                for (const star of this.stars) {
+                    star.z -= speed;
+                    if (star.z <= 1) Object.assign(star, this.newStar());
+
+                    const fov = Math.min(width, height) * 0.5;
+                    const sx = centerX + (star.x / star.z) * fov;
+                    const sy = centerY + (star.y / star.z) * fov;
+
+                    if (sx < 0 || sx > width || sy < 0 || sy > height) {
+                        Object.assign(star, this.newStar());
+                        continue;
+                    }
+
+                    const size = Math.max(0.5, (1 - star.z / 2000) * 4);
+                    const bright = 1 - star.z / 2000;
+
+                    // Stern mit Streak-Effekt
+                    const prevZ = star.z + speed;
+                    const px = centerX + (star.x / prevZ) * fov;
+                    const py = centerY + (star.y / prevZ) * fov;
+
+                    const h = (frame * 0.2 + star.x * 0.1) % 360;
+                    ctx.strokeStyle = hsl(h, 30, 70 + bright * 30, bright);
+                    ctx.lineWidth = size;
+                    ctx.beginPath();
+                    ctx.moveTo(px, py);
+                    ctx.lineTo(sx, sy);
+                    ctx.stroke();
+
+                    ctx.fillStyle = hsl(h, 20, 90, bright);
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, size * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 4 — Matrix Rain
+        // =========================================================
+        const matrix = {
+            name: 'Matrix Rain',
+            columns: [],
+            get fontSize() { return Math.max(8, Math.round(sc * 14)); },
+            chars: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF',
+            init() {
+                this.columns = [];
+                const cols = Math.ceil(width / this.fontSize);
+                for (let i = 0; i < cols; i++) {
+                    this.columns.push({
+                        y: Math.random() * height,
+                        speed: 2 + Math.random() * 6,
+                        chars: [],
+                        length: 8 + Math.floor(Math.random() * 25),
+                    });
+                    // Zufällige Zeichen vorfüllen
+                    for (let j = 0; j < this.columns[i].length; j++) {
+                        this.columns[i].chars.push(this.chars[Math.floor(Math.random() * this.chars.length)]);
+                    }
+                }
+            },
+            draw(frame) {
+                if (this.columns.length === 0) this.init();
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.font = this.fontSize + 'px monospace';
+
+                for (let i = 0; i < this.columns.length; i++) {
+                    const col = this.columns[i];
+                    const x = i * this.fontSize;
+
+                    // Zufällig Zeichen wechseln
+                    if (Math.random() < 0.05) {
+                        const idx = Math.floor(Math.random() * col.chars.length);
+                        col.chars[idx] = this.chars[Math.floor(Math.random() * this.chars.length)];
+                    }
+
+                    for (let j = 0; j < col.length; j++) {
+                        const charY = col.y - j * this.fontSize;
+                        if (charY < -this.fontSize || charY > height + this.fontSize) continue;
+
+                        const fade = 1 - j / col.length;
+                        if (j === 0) {
+                            ctx.fillStyle = `rgba(180, 255, 180, ${fade})`;
+                        } else {
+                            ctx.fillStyle = `rgba(0, ${Math.floor(180 * fade)}, 0, ${fade * 0.9})`;
+                        }
+                        ctx.fillText(col.chars[j], x, charY);
+                    }
+
+                    col.y += col.speed;
+                    if (col.y - col.length * this.fontSize > height) {
+                        col.y = -Math.random() * 200;
+                        col.speed = 2 + Math.random() * 6;
+                        col.length = 8 + Math.floor(Math.random() * 25);
+                    }
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 5 — Fire (DOS-Feuer-Effekt)
+        // =========================================================
+        const fire = {
+            name: 'Fire',
+            buf: null,
+            palette: [],
+            scale: 3,
+            fw: 0, fh: 0,
+            init() {
+                this.fw = Math.ceil(width / this.scale);
+                this.fh = Math.ceil(height / this.scale);
+                this.buf = new Uint8Array(this.fw * this.fh);
+
+                // Feuer-Palette generieren (schwarz → rot → gelb → weiß)
+                this.palette = [];
+                for (let i = 0; i < 256; i++) {
+                    let r, g, b;
+                    if (i < 64) { r = i * 4; g = 0; b = 0; }
+                    else if (i < 128) { r = 255; g = (i - 64) * 4; b = 0; }
+                    else if (i < 192) { r = 255; g = 255; b = (i - 128) * 4; }
+                    else { r = 255; g = 255; b = 255; }
+                    this.palette.push([r, g, b]);
+                }
+            },
+            draw(frame) {
+                if (!this.buf || this.fw !== Math.ceil(width / this.scale)) this.init();
+
+                // Feuerquelle am unteren Rand
+                for (let x = 0; x < this.fw; x++) {
+                    this.buf[(this.fh - 1) * this.fw + x] = Math.random() > 0.4 ? 200 + Math.floor(Math.random() * 55) : 0;
+                }
+
+                // Feuer nach oben propagieren
+                for (let y = 0; y < this.fh - 1; y++) {
+                    for (let x = 0; x < this.fw; x++) {
+                        const src = (y + 1) * this.fw + x;
+                        const left = (y + 1) * this.fw + ((x - 1 + this.fw) % this.fw);
+                        const right = (y + 1) * this.fw + ((x + 1) % this.fw);
+                        const below = Math.min(y + 2, this.fh - 1) * this.fw + x;
+                        const avg = (this.buf[src] + this.buf[left] + this.buf[right] + this.buf[below]) / 4;
+                        this.buf[y * this.fw + x] = Math.max(0, avg - 1.2);
+                    }
+                }
+
+                // Rendern
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                for (let y = 0; y < height; y++) {
+                    const fy = Math.floor(y / this.scale);
+                    for (let x = 0; x < width; x++) {
+                        const fx = Math.floor(x / this.scale);
+                        const val = Math.floor(this.buf[fy * this.fw + fx]);
+                        const [r, g, b] = this.palette[Math.min(255, val)];
+                        const idx = (y * width + x) * 4;
+                        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 6 — Metaballs
+        // =========================================================
+        const metaballs = {
+            name: 'Metaballs',
+            balls: [],
+            init() {
+                this.balls = [];
+                for (let i = 0; i < 8; i++) {
+                    this.balls.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        vx: (Math.random() - 0.5) * 3,
+                        vy: (Math.random() - 0.5) * 3,
+                        r: sc * (60 + Math.random() * 80),
+                    });
+                }
+            },
+            draw(frame) {
+                if (this.balls.length === 0) this.init();
+
+                const scale = 4;
+                const sw = Math.ceil(width / scale);
+                const sh = Math.ceil(height / scale);
+                const imgData = ctx.createImageData(sw, sh);
+                const data = imgData.data;
+                const t = frame * 0.02;
+
+                // Bälle bewegen
+                for (const b of this.balls) {
+                    b.x += b.vx; b.y += b.vy;
+                    if (b.x < 0 || b.x > width) b.vx *= -1;
+                    if (b.y < 0 || b.y > height) b.vy *= -1;
+                    b.x = Math.max(0, Math.min(width, b.x));
+                    b.y = Math.max(0, Math.min(height, b.y));
+                }
+
+                for (let py = 0; py < sh; py++) {
+                    for (let px = 0; px < sw; px++) {
+                        const rx = px * scale, ry = py * scale;
+                        let sum = 0;
+                        for (const b of this.balls) {
+                            const dx = rx - b.x, dy = ry - b.y;
+                            sum += (b.r * b.r) / (dx * dx + dy * dy + 1);
+                        }
+
+                        const v = Math.min(1, sum);
+                        const h = (t * 20 + v * 180) % 360;
+                        const s = 0.8 + 0.2 * v;
+                        const l = v * 0.6;
+
+                        // HSL → RGB inline
+                        const c = (1 - Math.abs(2 * l - 1)) * s;
+                        const x2 = c * (1 - Math.abs(((h / 60) % 2) - 1));
+                        const m = l - c / 2;
+                        let r, g, b;
+                        if (h < 60) { r = c; g = x2; b = 0; }
+                        else if (h < 120) { r = x2; g = c; b = 0; }
+                        else if (h < 180) { r = 0; g = c; b = x2; }
+                        else if (h < 240) { r = 0; g = x2; b = c; }
+                        else if (h < 300) { r = x2; g = 0; b = c; }
+                        else { r = c; g = 0; b = x2; }
+
+                        const idx = (py * sw + px) * 4;
+                        data[idx] = (r + m) * 255;
+                        data[idx + 1] = (g + m) * 255;
+                        data[idx + 2] = (b + m) * 255;
+                        data[idx + 3] = 255;
+                    }
+                }
+
+                // Auf kleine Canvas malen und hochskalieren
+                const offCanvas = new OffscreenCanvas(sw, sh);
+                const offCtx = offCanvas.getContext('2d');
+                offCtx.putImageData(imgData, 0, 0);
+                ctx.imageSmoothingEnabled = true;
+                ctx.drawImage(offCanvas, 0, 0, width, height);
+            }
+        };
+
+        // =========================================================
+        //  Demo 7 — Rotozoom (Schachbrett-Rotation)
+        // =========================================================
+        const rotozoom = {
+            name: 'Rotozoom',
+            draw(frame) {
+                const t = frame * 0.01;
+                const scale = 40 + 30 * Math.sin(t * 0.7);
+                const angle = t * 0.5;
+                const cosA = Math.cos(angle) / scale;
+                const sinA = Math.sin(angle) / scale;
+
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                const step = 2;
+
+                for (let py = 0; py < height; py += step) {
+                    for (let px = 0; px < width; px += step) {
+                        const dx = px - centerX, dy = py - centerY;
+                        const u = dx * cosA - dy * sinA + t * 2;
+                        const v = dx * sinA + dy * cosA + t;
+
+                        // Überlagerte Muster
+                        const p1 = (Math.floor(u) + Math.floor(v)) & 1;
+                        const p2 = Math.sin(u * 0.5) * Math.cos(v * 0.5);
+                        const val = p1 ? 0.3 + p2 * 0.3 : 0.7 + p2 * 0.3;
+
+                        const h = (u * 30 + v * 30 + frame * 0.5) % 360;
+                        const l = val * 60;
+
+                        // HSL → RGB
+                        const sat = 0.8;
+                        const c = (1 - Math.abs(2 * l / 100 - 1)) * sat;
+                        const x2 = c * (1 - Math.abs((((h % 360 + 360) % 360) / 60 % 2) - 1));
+                        const m = l / 100 - c / 2;
+                        let r, g, b;
+                        const hh = ((h % 360) + 360) % 360;
+                        if (hh < 60) { r = c; g = x2; b = 0; }
+                        else if (hh < 120) { r = x2; g = c; b = 0; }
+                        else if (hh < 180) { r = 0; g = c; b = x2; }
+                        else if (hh < 240) { r = 0; g = x2; b = c; }
+                        else if (hh < 300) { r = x2; g = 0; b = c; }
+                        else { r = c; g = 0; b = x2; }
+
+                        for (let sy = 0; sy < step && py + sy < height; sy++) {
+                            for (let sx = 0; sx < step && px + sx < width; sx++) {
+                                const idx = ((py + sy) * width + (px + sx)) * 4;
+                                data[idx] = (r + m) * 255;
+                                data[idx + 1] = (g + m) * 255;
+                                data[idx + 2] = (b + m) * 255;
+                                data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 8 — Tunnel (Textured Tunnel wie in Demos)
+        // =========================================================
+        const tunnel = {
+            name: 'Tunnel',
+            angleMap: null,
+            distMap: null,
+            init() {
+                this.angleMap = new Float32Array(width * height);
+                this.distMap = new Float32Array(width * height);
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        const dx = x - centerX, dy = y - centerY;
+                        this.angleMap[y * width + x] = Math.atan2(dy, dx);
+                        this.distMap[y * width + x] = 32 / (Math.sqrt(dx * dx + dy * dy) + 1);
+                    }
+                }
+            },
+            draw(frame) {
+                if (!this.angleMap || this.angleMap.length !== width * height) this.init();
+
+                const t = frame * 0.03;
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                const step = 2;
+
+                for (let y = 0; y < height; y += step) {
+                    for (let x = 0; x < width; x += step) {
+                        const idx0 = y * width + x;
+                        const a = this.angleMap[idx0];
+                        const d = this.distMap[idx0];
+
+                        const u = a * 3 / Math.PI + t;
+                        const v = d * 8 + t * 2;
+
+                        const tex = (Math.sin(u * 6) * 0.5 + 0.5) * (Math.sin(v * 4) * 0.5 + 0.5);
+                        const shade = Math.min(1, d * 15);
+
+                        const h = (u * 60 + v * 40 + frame * 0.3) % 360;
+                        const r = Math.floor((0.5 + tex * 0.5) * shade * 255);
+                        const g = Math.floor((0.3 + tex * 0.3) * shade * 200);
+                        const b = Math.floor((0.6 + tex * 0.4) * shade * 255);
+
+                        for (let sy = 0; sy < step && y + sy < height; sy++) {
+                            for (let sx = 0; sx < step && x + sx < width; sx++) {
+                                const idx = ((y + sy) * width + (x + sx)) * 4;
+                                data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 9 — Moire-Muster
+        // =========================================================
+        const moire = {
+            name: 'Moiré',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const t = frame * 0.005;
+                const numCircles = 3;
+                const origins = [];
+                for (let i = 0; i < numCircles; i++) {
+                    const a = t * (1 + i * 0.3) + i * Math.PI * 2 / numCircles;
+                    origins.push({
+                        x: centerX + Math.cos(a) * sc * 150,
+                        y: centerY + Math.sin(a * 0.7) * sc * 100,
+                    });
+                }
+
+                for (let oi = 0; oi < origins.length; oi++) {
+                    const o = origins[oi];
+                    const h = (frame * 0.3 + oi * 120) % 360;
+                    ctx.strokeStyle = hsl(h, 80, 50, 0.3);
+                    ctx.lineWidth = 1;
+
+                    const maxR = Math.max(width, height);
+                    const spacing = 12 + 4 * Math.sin(t * 2 + oi);
+                    for (let r = spacing; r < maxR; r += spacing) {
+                        ctx.beginPath();
+                        ctx.arc(o.x, o.y, r, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 10 — Lissajous-Kurven
+        // =========================================================
+        const lissajous = {
+            name: 'Lissajous',
+            trails: [],
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const t = frame * 0.002;
+                const numCurves = 5;
+
+                for (let c = 0; c < numCurves; c++) {
+                    const freqX = 2 + c * 0.7 + Math.sin(t + c) * 0.5;
+                    const freqY = 3 + c * 0.5 + Math.cos(t * 0.7 + c) * 0.5;
+                    const phase = t * 2 + c * Math.PI / numCurves;
+                    const ampX = (width * 0.35) * (0.7 + 0.3 * Math.sin(t * 0.5 + c));
+                    const ampY = (height * 0.35) * (0.7 + 0.3 * Math.cos(t * 0.3 + c));
+
+                    ctx.beginPath();
+                    const h = (frame * 0.2 + c * 72) % 360;
+                    ctx.strokeStyle = hsl(h, 90, 55, 0.5);
+                    ctx.lineWidth = 2;
+
+                    const steps = 500;
+                    for (let i = 0; i <= steps; i++) {
+                        const s = (i / steps) * Math.PI * 2;
+                        const x = centerX + ampX * Math.sin(freqX * s + phase);
+                        const y = centerY + ampY * Math.sin(freqY * s);
+                        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+
+                    // Leuchtender Punkt am aktuellen Ort
+                    const px = centerX + ampX * Math.sin(freqX * (t * 3) + phase);
+                    const py = centerY + ampY * Math.sin(freqY * (t * 3));
+                    const glow = ctx.createRadialGradient(px, py, 0, px, py, 20);
+                    glow.addColorStop(0, hsl(h, 100, 80, 0.8));
+                    glow.addColorStop(1, hsl(h, 100, 50, 0));
+                    ctx.fillStyle = glow;
+                    ctx.beginPath(); ctx.arc(px, py, 20, 0, Math.PI * 2); ctx.fill();
+                }
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 11 — Copper Bars (Amiga-Klassiker)
+        // =========================================================
+        const copperBars = {
+            name: 'Copper Bars',
+            draw(frame) {
+                ctx.fillStyle = 'black';
+                ctx.fillRect(0, 0, width, height);
+
+                const numBars = 12;
+                const barHeight = Math.round(sc * 40);
+                const t = frame * 0.02;
+
+                for (let i = 0; i < numBars; i++) {
+                    const baseY = centerY + Math.sin(t + i * 0.6) * (height * 0.35);
+                    const h = (frame * 0.5 + i * 30) % 360;
+
+                    for (let line = -barHeight; line <= barHeight; line++) {
+                        const y = baseY + line;
+                        if (y < 0 || y >= height) continue;
+                        const intensity = 1 - Math.abs(line) / barHeight;
+                        const bright = intensity * intensity;
+                        ctx.fillStyle = hsl(h, 80, bright * 70, bright);
+                        ctx.fillRect(0, y, width, 1);
+                    }
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 12 — Sine Scroller (Wellentext)
+        // =========================================================
+        const sineScroller = {
+            name: 'Sine Scroller',
+            text: '    WELCOME TO THE RETRO DEMO SCENE ... GREETINGS TO ALL OLDSCHOOL CODERS ...  PRESS SPACE FOR NEXT DEMO ...    ',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+                ctx.fillRect(0, 0, width, height);
+
+                const t = frame * 0.03;
+                const fontSize = Math.round(sc * 60);
+                ctx.font = `bold ${fontSize}px 'Courier New', monospace`;
+
+                const scrollX = width - (frame * 3) % (this.text.length * fontSize * 0.6 + width);
+
+                for (let i = 0; i < this.text.length; i++) {
+                    const charX = scrollX + i * fontSize * 0.6;
+                    if (charX < -fontSize || charX > width + fontSize) continue;
+
+                    const charY = centerY + Math.sin(t + i * 0.3) * sc * 80 + Math.sin(t * 0.7 + i * 0.15) * sc * 40;
+                    const h = (frame * 0.5 + i * 8) % 360;
+                    const scale = 1 + 0.2 * Math.sin(t * 2 + i * 0.4);
+
+                    ctx.save();
+                    ctx.translate(charX, charY);
+                    ctx.scale(scale, scale);
+                    ctx.rotate(Math.sin(t + i * 0.2) * 0.1);
+
+                    // Glow
+                    ctx.shadowColor = hsl(h, 100, 60, 1);
+                    ctx.shadowBlur = 20;
+                    ctx.fillStyle = hsl(h, 90, 70, 1);
+                    ctx.fillText(this.text[i], 0, 0);
+                    ctx.shadowBlur = 0;
+                    ctx.restore();
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 13 — Particle Fountain
+        // =========================================================
+        const particleFountain = {
+            name: 'Particle Fountain',
+            particles: [],
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                // Neue Partikel erzeugen
+                for (let i = 0; i < 8; i++) {
+                    this.particles.push({
+                        x: centerX,
+                        y: height * 0.8,
+                        vx: (Math.random() - 0.5) * 8,
+                        vy: -6 - Math.random() * 8,
+                        life: 1,
+                        decay: 0.005 + Math.random() * 0.01,
+                        h: (frame * 0.3 + Math.random() * 60) % 360,
+                        size: 2 + Math.random() * 3,
+                    });
+                }
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.vy += 0.1; // Gravitation
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= p.decay;
+
+                    if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+
+                    const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 4);
+                    glow.addColorStop(0, hsl(p.h, 100, 70, p.life));
+                    glow.addColorStop(0.5, hsl(p.h + 20, 90, 50, p.life * 0.4));
+                    glow.addColorStop(1, hsl(p.h, 80, 30, 0));
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Limit
+                if (this.particles.length > 800) this.particles.splice(0, this.particles.length - 800);
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 14 — Julia-Fraktal (animiert)
+        // =========================================================
+        const julia = {
+            name: 'Julia-Fraktal',
+            draw(frame) {
+                const t = frame * 0.005;
+                const cr = -0.7 + 0.3 * Math.sin(t);
+                const ci = 0.27 + 0.15 * Math.cos(t * 0.7);
+                const maxIter = 40;
+                const scale = 3;
+                const step = 3;
+
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+
+                for (let py = 0; py < height; py += step) {
+                    for (let px = 0; px < width; px += step) {
+                        let zr = (px - centerX) / (width / scale);
+                        let zi = (py - centerY) / (height / scale);
+                        let iter = 0;
+
+                        while (zr * zr + zi * zi < 4 && iter < maxIter) {
+                            const tmp = zr * zr - zi * zi + cr;
+                            zi = 2 * zr * zi + ci;
+                            zr = tmp;
+                            iter++;
+                        }
+
+                        const v = iter / maxIter;
+                        let r, g, b;
+                        if (iter === maxIter) {
+                            r = g = b = 0;
+                        } else {
+                            const h2 = (v * 360 + frame * 0.5) % 360;
+                            const ll = v * 0.7;
+                            const ss = 0.9;
+                            const cc = (1 - Math.abs(2 * ll - 1)) * ss;
+                            const x2 = cc * (1 - Math.abs(((h2 / 60) % 2) - 1));
+                            const mm = ll - cc / 2;
+                            if (h2 < 60) { r = cc; g = x2; b = 0; }
+                            else if (h2 < 120) { r = x2; g = cc; b = 0; }
+                            else if (h2 < 180) { r = 0; g = cc; b = x2; }
+                            else if (h2 < 240) { r = 0; g = x2; b = cc; }
+                            else if (h2 < 300) { r = x2; g = 0; b = cc; }
+                            else { r = cc; g = 0; b = x2; }
+                            r = (r + mm) * 255; g = (g + mm) * 255; b = (b + mm) * 255;
+                        }
+
+                        for (let sy = 0; sy < step && py + sy < height; sy++) {
+                            for (let sx = 0; sx < step && px + sx < width; sx++) {
+                                const idx = ((py + sy) * width + (px + sx)) * 4;
+                                data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 15 — Water Ripples
+        // =========================================================
+        const waterRipples = {
+            name: 'Water Ripples',
+            buf1: null, buf2: null, fw: 0, fh: 0, scale: 4,
+            init() {
+                this.fw = Math.ceil(width / this.scale);
+                this.fh = Math.ceil(height / this.scale);
+                this.buf1 = new Float32Array(this.fw * this.fh);
+                this.buf2 = new Float32Array(this.fw * this.fh);
+            },
+            draw(frame) {
+                if (!this.buf1 || this.fw !== Math.ceil(width / this.scale)) this.init();
+
+                // Regentropfen
+                if (frame % 8 === 0) {
+                    const rx = 2 + Math.floor(Math.random() * (this.fw - 4));
+                    const ry = 2 + Math.floor(Math.random() * (this.fh - 4));
+                    this.buf1[ry * this.fw + rx] = 255;
+                }
+
+                // Wellenausbreitung
+                for (let y = 1; y < this.fh - 1; y++) {
+                    for (let x = 1; x < this.fw - 1; x++) {
+                        const i = y * this.fw + x;
+                        this.buf2[i] = (
+                            this.buf1[i - 1] + this.buf1[i + 1] +
+                            this.buf1[i - this.fw] + this.buf1[i + this.fw]
+                        ) / 2 - this.buf2[i];
+                        this.buf2[i] *= 0.98; // Dämpfung
+                    }
+                }
+                [this.buf1, this.buf2] = [this.buf2, this.buf1];
+
+                // Rendern mit Farbverlauf
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                for (let py = 0; py < height; py++) {
+                    const fy = Math.min(Math.floor(py / this.scale), this.fh - 1);
+                    for (let px = 0; px < width; px++) {
+                        const fx = Math.min(Math.floor(px / this.scale), this.fw - 1);
+                        const val = this.buf1[fy * this.fw + fx];
+                        const v = Math.abs(val) / 60;
+
+                        const hue = (200 + val * 2 + frame * 0.2) % 360;
+                        const r = Math.floor(Math.max(0, Math.min(255, v * 80)));
+                        const g = Math.floor(Math.max(0, Math.min(255, 30 + v * 180)));
+                        const b = Math.floor(Math.max(0, Math.min(255, 80 + v * 200)));
+
+                        const idx = (py * width + px) * 4;
+                        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 16 — Dot Tunnel
+        // =========================================================
+        const dotTunnel = {
+            name: 'Dot Tunnel',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const t = frame * 0.02;
+                const numRings = 30;
+                const dotsPerRing = 20;
+
+                for (let r = 0; r < numRings; r++) {
+                    const z = ((r * 50 + frame * 3) % 1500) / 1500;
+                    const radius = (1 - z) * Math.max(width, height) * 0.5;
+                    const dotSize = (1 - z) * 6 + 1;
+                    const alpha = (1 - z) * 0.8;
+
+                    for (let d = 0; d < dotsPerRing; d++) {
+                        const angle = (d / dotsPerRing) * Math.PI * 2 + t + r * 0.15;
+                        const wobble = Math.sin(t * 2 + r * 0.5 + d * 0.3) * 20 * (1 - z);
+
+                        const x = centerX + (radius + wobble) * Math.cos(angle);
+                        const y = centerY + (radius + wobble) * Math.sin(angle);
+
+                        const h = (frame * 0.3 + r * 12 + d * 18) % 360;
+
+                        ctx.fillStyle = hsl(h, 90, 60, alpha);
+                        ctx.beginPath();
+                        ctx.arc(x, y, dotSize, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 17 — Oszilloskop (Waveform)
+        // =========================================================
+        const oscilloscope = {
+            name: 'Oszilloskop',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const t = frame * 0.01;
+                const numWaves = 6;
+
+                for (let w = 0; w < numWaves; w++) {
+                    const freq1 = 2 + w * 0.8 + Math.sin(t * 0.5 + w) * 0.5;
+                    const freq2 = 3.5 + w * 0.3 + Math.cos(t * 0.3 + w) * 1;
+                    const amp = (height * 0.15) * (1 - w * 0.08);
+                    const h = (frame * 0.3 + w * 60) % 360;
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = hsl(h, 90, 55, 0.6);
+                    ctx.lineWidth = 2.5 - w * 0.2;
+
+                    for (let x = 0; x <= width; x += 2) {
+                        const nx = x / width * Math.PI * 2 * freq1;
+                        const y1 = Math.sin(nx + t * 2 + w) * amp;
+                        const y2 = Math.sin(nx * freq2 + t * 3 - w * 0.5) * amp * 0.5;
+                        const y3 = Math.cos(nx * 0.5 + t + w * 2) * amp * 0.3;
+                        const y = centerY + y1 + y2 + y3;
+                        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+
+                    // Glow-Linie
+                    ctx.strokeStyle = hsl(h, 100, 80, 0.15);
+                    ctx.lineWidth = 8;
+                    ctx.stroke();
+                }
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 18 — Spirograph
+        // =========================================================
+        const spirograph = {
+            name: 'Spirograph',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.03)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const t = frame * 0.003;
+                const numSpiros = 4;
+
+                for (let s = 0; s < numSpiros; s++) {
+                    const R = sc * (100 + 40 * s + 20 * Math.sin(t + s));
+                    const r = sc * (30 + 15 * s + 10 * Math.cos(t * 0.7 + s));
+                    const d = sc * (50 + 30 * s + 15 * Math.sin(t * 0.5 + s * 2));
+                    const h = (frame * 0.2 + s * 90) % 360;
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = hsl(h, 85, 55, 0.5);
+                    ctx.lineWidth = 1.5;
+
+                    const steps = 800;
+                    for (let i = 0; i <= steps; i++) {
+                        const a = (i / steps) * Math.PI * 20;
+                        const x = centerX + (R - r) * Math.cos(a) + d * Math.cos(((R - r) / r) * a + t);
+                        const y = centerY + (R - r) * Math.sin(a) + d * Math.sin(((R - r) / r) * a + t);
+                        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 19 — Raycaster (Fake-3D-Landschaft)
+        // =========================================================
+        const landscape = {
+            name: '3D Landscape',
+            draw(frame) {
+                ctx.fillStyle = 'black';
+                ctx.fillRect(0, 0, width, height);
+
+                const t = frame * 0.01;
+                const horizon = height * 0.35;
+                const numStripes = Math.ceil(height - horizon);
+
+                for (let i = 0; i < numStripes; i += 2) {
+                    const y = horizon + i;
+                    const depth = i / numStripes;
+                    const z = 1 / (depth + 0.01);
+
+                    for (let x = 0; x < width; x += 3) {
+                        const wx = (x - centerX) * depth * 0.01 + t * 2;
+                        const wz = z * 0.3 + t * 3;
+
+                        const h1 = Math.sin(wx * 2) * Math.cos(wz * 1.5) * 0.5;
+                        const h2 = Math.sin(wx * 5 + wz * 3) * 0.2;
+                        const terrain = h1 + h2;
+
+                        const terrainY = y + terrain * 30 * depth;
+                        const hue = (terrain * 120 + 120 + frame * 0.2) % 360;
+                        const light = 20 + (1 - depth) * 40 + terrain * 20;
+
+                        ctx.fillStyle = hsl(hue, 60, Math.max(5, light), 1 - depth * 0.3);
+                        ctx.fillRect(x, terrainY, 3, 2);
+                    }
+                }
+
+                // Himmel-Gradient
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+                skyGrad.addColorStop(0, hsl((frame * 0.1) % 360, 40, 8, 1));
+                skyGrad.addColorStop(1, hsl((frame * 0.1 + 30) % 360, 50, 20, 1));
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, width, horizon);
+
+                // Sterne
+                ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 80; i++) {
+                    const sx = ((i * 137.5 + frame * 0.1) % width);
+                    const sy = (i * 97.3) % horizon;
+                    const bright = 0.3 + 0.7 * Math.sin(frame * 0.05 + i);
+                    ctx.fillStyle = `rgba(255,255,255,${bright * 0.5})`;
+                    ctx.fillRect(sx, sy, 1.5, 1.5);
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 20 — Kaleidoskop
+        // =========================================================
+        const kaleidoscope = {
+            name: 'Kaleidoskop',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const t = frame * 0.008;
+                const segments = 12;
+                const segAngle = (Math.PI * 2) / segments;
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+
+                for (let s = 0; s < segments; s++) {
+                    ctx.save();
+                    ctx.rotate(s * segAngle);
+                    if (s % 2 === 1) ctx.scale(1, -1); // Spiegelung
+
+                    // Formen zeichnen
+                    for (let i = 0; i < 6; i++) {
+                        const dist = sc * (50 + i * 40 + 30 * Math.sin(t * 2 + i));
+                        const angle = t + i * 0.5;
+                        const x = dist * Math.cos(angle);
+                        const y = dist * Math.sin(angle) * 0.3; // In den Segmentbereich pressen
+                        const size = sc * (8 + 6 * Math.sin(t * 3 + i * 1.2));
+
+                        const h = (frame * 0.4 + i * 60 + s * 10) % 360;
+
+                        const glow = ctx.createRadialGradient(x, y, 0, x, y, size * 2);
+                        glow.addColorStop(0, hsl(h, 100, 70, 0.7));
+                        glow.addColorStop(0.5, hsl(h + 30, 90, 50, 0.3));
+                        glow.addColorStop(1, 'transparent');
+                        ctx.fillStyle = glow;
+                        ctx.beginPath();
+                        ctx.arc(x, y, size * 2, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Verbindungslinien
+                        if (i > 0) {
+                            const pd = sc * (50 + (i - 1) * 40 + 30 * Math.sin(t * 2 + (i - 1)));
+                            const pa = t + (i - 1) * 0.5;
+                            const px = pd * Math.cos(pa);
+                            const py = pd * Math.sin(pa) * 0.3;
+                            ctx.strokeStyle = hsl(h, 80, 60, 0.3);
+                            ctx.lineWidth = 1;
+                            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+                        }
+                    }
+
+                    ctx.restore();
+                }
+
+                ctx.restore();
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 21 — Wireframe Cube (3D-Drahtgitter)
+        // =========================================================
+        const wireframeCube = {
+            name: 'Wireframe Cube',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.12)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.015;
+                const verts = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+                const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+                const sizes = [sc*120, sc*80, sc*50];
+                for (let c = 0; c < 3; c++) {
+                    const s = sizes[c];
+                    const ax = t * (1 + c * 0.3), ay = t * 0.7 * (1 + c * 0.2), az = t * 0.5 * (1 + c * 0.4);
+                    const cosX = Math.cos(ax), sinX = Math.sin(ax);
+                    const cosY = Math.cos(ay), sinY = Math.sin(ay);
+                    const cosZ = Math.cos(az), sinZ = Math.sin(az);
+                    const proj = verts.map(([x,y,z]) => {
+                        let x1=x,y1=y*cosX-z*sinX,z1=y*sinX+z*cosX;
+                        let x2=x1*cosY+z1*sinY,y2=y1,z2=-x1*sinY+z1*cosY;
+                        let x3=x2*cosZ-y2*sinZ,y3=x2*sinZ+y2*cosZ;
+                        const pf = 300 * sc; const scale = pf/(pf+z2*s);
+                        return [centerX+x3*s*scale, centerY+y3*s*scale];
+                    });
+                    const h = (frame * 0.5 + c * 120) % 360;
+                    ctx.strokeStyle = hsl(h, 90, 60, 0.7);
+                    ctx.lineWidth = 2;
+                    for (const [a,b] of edges) {
+                        ctx.beginPath(); ctx.moveTo(proj[a][0],proj[a][1]); ctx.lineTo(proj[b][0],proj[b][1]); ctx.stroke();
+                    }
+                    for (const p of proj) {
+                        ctx.fillStyle = hsl(h, 100, 80, 0.9);
+                        ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI*2); ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 22 — Aurora Borealis
+        // =========================================================
+        const aurora = {
+            name: 'Aurora Borealis',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,5,0.1)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.005;
+                const numCurtains = 5;
+                for (let c = 0; c < numCurtains; c++) {
+                    const baseY = height * (0.15 + c * 0.08);
+                    ctx.beginPath();
+                    ctx.moveTo(0, height);
+                    for (let x = 0; x <= width; x += 3) {
+                        const wave = Math.sin(x * 0.005 + t * 2 + c) * sc * 60
+                                   + Math.sin(x * 0.012 - t * 1.5 + c * 2) * sc * 30
+                                   + Math.sin(x * 0.003 + t * 0.5) * sc * 80;
+                        const y = baseY + wave;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.lineTo(width, height);
+                    ctx.closePath();
+                    const grad = ctx.createLinearGradient(0, baseY - 100, 0, baseY + 200);
+                    const h = (120 + c * 30 + frame * 0.1) % 360;
+                    grad.addColorStop(0, hsl(h, 90, 50, 0));
+                    grad.addColorStop(0.3, hsl(h, 80, 50, 0.12));
+                    grad.addColorStop(0.6, hsl(h + 20, 70, 40, 0.06));
+                    grad.addColorStop(1, 'transparent');
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                }
+                // Sterne
+                for (let i = 0; i < 60; i++) {
+                    const sx = (i * 173.7) % width, sy = (i * 91.1) % (height * 0.5);
+                    const b = 0.3 + 0.7 * Math.sin(frame * 0.03 + i * 7);
+                    ctx.fillStyle = `rgba(255,255,255,${b * 0.4})`;
+                    ctx.fillRect(sx, sy, 1.5, 1.5);
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 23 — Fractal Tree
+        // =========================================================
+        const fractalTree = {
+            name: 'Fractal Tree',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.008;
+                const maxDepth = 10;
+                const drawBranch = (x, y, angle, len, depth) => {
+                    if (depth > maxDepth || len < 3) return;
+                    const x2 = x + Math.cos(angle) * len;
+                    const y2 = y + Math.sin(angle) * len;
+                    const h = (depth * 30 + frame * 0.3) % 360;
+                    ctx.strokeStyle = hsl(h, 80, 40 + depth * 5, 0.6);
+                    ctx.lineWidth = Math.max(1, (maxDepth - depth) * 1.2);
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+                    if (depth > 6) {
+                        const glow = ctx.createRadialGradient(x2, y2, 0, x2, y2, 8);
+                        glow.addColorStop(0, hsl(h, 100, 70, 0.5));
+                        glow.addColorStop(1, 'transparent');
+                        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x2, y2, 8, 0, Math.PI * 2); ctx.fill();
+                    }
+                    const spread = 0.4 + 0.2 * Math.sin(t + depth * 0.5);
+                    const shrink = 0.68 + 0.08 * Math.sin(t * 0.7 + depth);
+                    drawBranch(x2, y2, angle - spread, len * shrink, depth + 1);
+                    drawBranch(x2, y2, angle + spread, len * shrink, depth + 1);
+                };
+                drawBranch(centerX, height * 0.85, -Math.PI / 2, height * 0.22, 0);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 24 — Lightning / Elektrizität
+        // =========================================================
+        const lightning = {
+            name: 'Lightning',
+            bolts: [],
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,5,0.2)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                if (frame % 6 === 0) {
+                    const bolt = [];
+                    let x = Math.random() * width, y = 0;
+                    bolt.push({x, y});
+                    while (y < height) {
+                        x += (Math.random() - 0.5) * 80;
+                        y += 10 + Math.random() * 30;
+                        bolt.push({x, y});
+                        if (Math.random() < 0.3) {
+                            const branch = [{x, y}];
+                            let bx = x, by = y;
+                            for (let j = 0; j < 5 + Math.random() * 8; j++) {
+                                bx += (Math.random() - 0.5) * 60;
+                                by += 10 + Math.random() * 20;
+                                branch.push({x: bx, y: by});
+                            }
+                            bolt.branch = bolt.branch || [];
+                            bolt.branch.push(branch);
+                        }
+                    }
+                    bolt.life = 1;
+                    bolt.h = Math.random() * 60 + 220;
+                    this.bolts.push(bolt);
+                }
+                for (let i = this.bolts.length - 1; i >= 0; i--) {
+                    const b = this.bolts[i];
+                    b.life -= 0.05;
+                    if (b.life <= 0) { this.bolts.splice(i, 1); continue; }
+                    const drawSegments = (pts, w) => {
+                        ctx.strokeStyle = hsl(b.h, 80, 70, b.life * 0.8);
+                        ctx.lineWidth = w;
+                        ctx.beginPath();
+                        for (let j = 0; j < pts.length; j++) j === 0 ? ctx.moveTo(pts[j].x, pts[j].y) : ctx.lineTo(pts[j].x, pts[j].y);
+                        ctx.stroke();
+                        ctx.strokeStyle = hsl(b.h, 100, 95, b.life * 0.4);
+                        ctx.lineWidth = w * 3;
+                        ctx.stroke();
+                    };
+                    drawSegments(b, 2);
+                    if (b.branch) for (const br of b.branch) drawSegments(br, 1);
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 25 — Pendulum Wave
+        // =========================================================
+        const pendulumWave = {
+            name: 'Pendulum Wave',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.08)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.02;
+                const numPendulums = 30;
+                for (let i = 0; i < numPendulums; i++) {
+                    const freq = 10 + i * 0.5;
+                    const angle = Math.sin(t * freq * 0.1) * Math.PI * 0.4;
+                    const len = 80 + i * ((height * 0.6) / numPendulums);
+                    const anchorX = width * (0.15 + i * 0.7 / numPendulums);
+                    const anchorY = sc * 40;
+                    const bx = anchorX + Math.sin(angle) * len;
+                    const by = anchorY + Math.cos(angle) * len;
+                    const h = (i * 12 + frame * 0.3) % 360;
+                    ctx.strokeStyle = hsl(h, 60, 40, 0.3);
+                    ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.lineTo(bx, by); ctx.stroke();
+                    const glow = ctx.createRadialGradient(bx, by, 0, bx, by, 15);
+                    glow.addColorStop(0, hsl(h, 100, 70, 0.9));
+                    glow.addColorStop(0.5, hsl(h, 90, 50, 0.3));
+                    glow.addColorStop(1, 'transparent');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath(); ctx.arc(bx, by, 15, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 26 — Synthwave Grid (Retro 80s Neon)
+        // =========================================================
+        const synthwave = {
+            name: 'Synthwave Grid',
+            draw(frame) {
+                const t = frame * 0.01;
+                // Himmel
+                const sky = ctx.createLinearGradient(0, 0, 0, height * 0.55);
+                sky.addColorStop(0, '#0a001a');
+                sky.addColorStop(0.5, '#1a0033');
+                sky.addColorStop(1, '#ff006630');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, width, height * 0.55);
+                // Sonne
+                const sunY = height * 0.35 + Math.sin(t * 0.3) * 20;
+                const sunGrad = ctx.createRadialGradient(centerX, sunY, 20, centerX, sunY, 120);
+                sunGrad.addColorStop(0, '#ffcc00');
+                sunGrad.addColorStop(0.3, '#ff6600aa');
+                sunGrad.addColorStop(0.7, '#ff006644');
+                sunGrad.addColorStop(1, 'transparent');
+                ctx.fillStyle = sunGrad;
+                ctx.beginPath(); ctx.arc(centerX, sunY, 120, 0, Math.PI * 2); ctx.fill();
+                // Horizontale Linien durch die Sonne
+                for (let i = 0; i < 8; i++) {
+                    const ly = sunY - 40 + i * 12;
+                    ctx.fillStyle = '#0a001a';
+                    ctx.fillRect(centerX - 120, ly, 240, 4 + i * 0.5);
+                }
+                // Boden
+                ctx.fillStyle = '#0a001a';
+                ctx.fillRect(0, height * 0.55, width, height * 0.45);
+                // Perspektiv-Grid
+                const horizon = height * 0.55;
+                const numH = 20;
+                ctx.strokeStyle = '#ff00ff55';
+                ctx.lineWidth = 1;
+                for (let i = 1; i <= numH; i++) {
+                    const y = horizon + (i / numH) * (i / numH) * (height - horizon);
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+                }
+                const numV = 30;
+                for (let i = -numV; i <= numV; i++) {
+                    const bx = centerX + i * sc * 80;
+                    ctx.strokeStyle = '#00ffff44';
+                    ctx.beginPath(); ctx.moveTo(centerX, horizon); ctx.lineTo(bx, height); ctx.stroke();
+                }
+                // Seitliche Berge
+                ctx.globalCompositeOperation = 'lighter';
+                for (let side = -1; side <= 1; side += 2) {
+                    ctx.beginPath();
+                    ctx.moveTo(side === -1 ? 0 : width, height * 0.55);
+                    for (let i = 0; i <= 20; i++) {
+                        const x = (side === -1 ? 0 : width) + side * i * 20;
+                        const y = height * 0.55 - Math.sin(i * 0.5 + t) * 40 - i * 3;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.lineTo(side === -1 ? 0 : width, height * 0.55);
+                    ctx.closePath();
+                    ctx.fillStyle = hsl(280, 60, 15, 0.5);
+                    ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 27 — Particle Galaxy
+        // =========================================================
+        const galaxy = {
+            name: 'Particle Galaxy',
+            stars: [],
+            init() {
+                this.stars = [];
+                for (let i = 0; i < 1500; i++) {
+                    const arm = Math.floor(Math.random() * 3);
+                    const dist = Math.random() * Math.min(width, height) * 0.4;
+                    const spread = (Math.random() - 0.5) * 40 * (dist / 200 + 0.5);
+                    this.stars.push({ arm, dist, spread, bright: 0.3 + Math.random() * 0.7, hOff: Math.random() * 30 });
+                }
+            },
+            draw(frame) {
+                if (this.stars.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.08)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.003;
+                for (const s of this.stars) {
+                    const baseAngle = s.arm * (Math.PI * 2 / 3) + t + s.dist * 0.008;
+                    const spiralAngle = baseAngle + s.dist * 0.01;
+                    const x = centerX + (s.dist + s.spread) * Math.cos(spiralAngle);
+                    const y = centerY + (s.dist + s.spread) * Math.sin(spiralAngle) * 0.6;
+                    const h = (s.dist * 0.5 + s.hOff + frame * 0.1) % 360;
+                    const size = 1 + (1 - s.dist / (Math.min(width, height) * 0.4)) * 2;
+                    ctx.fillStyle = hsl(h, 70, 60, s.bright * 0.6);
+                    ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+                }
+                // Zentrum
+                const cg = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 60);
+                cg.addColorStop(0, 'rgba(255,240,200,0.4)');
+                cg.addColorStop(0.5, 'rgba(255,200,100,0.1)');
+                cg.addColorStop(1, 'transparent');
+                ctx.fillStyle = cg;
+                ctx.beginPath(); ctx.arc(centerX, centerY, 60, 0, Math.PI * 2); ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 28 — Voronoi Diagram
+        // =========================================================
+        const voronoi = {
+            name: 'Voronoi',
+            points: [],
+            init() {
+                this.points = [];
+                for (let i = 0; i < 30; i++) {
+                    this.points.push({
+                        x: Math.random() * width, y: Math.random() * height,
+                        vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2,
+                        h: Math.random() * 360,
+                    });
+                }
+            },
+            draw(frame) {
+                if (this.points.length === 0) this.init();
+                for (const p of this.points) {
+                    p.x += p.vx; p.y += p.vy;
+                    if (p.x < 0 || p.x > width) p.vx *= -1;
+                    if (p.y < 0 || p.y > height) p.vy *= -1;
+                    p.x = Math.max(0, Math.min(width, p.x));
+                    p.y = Math.max(0, Math.min(height, p.y));
+                }
+                const step = 6;
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                for (let py = 0; py < height; py += step) {
+                    for (let px = 0; px < width; px += step) {
+                        let minD = Infinity, minD2 = Infinity, closest = 0;
+                        for (let i = 0; i < this.points.length; i++) {
+                            const dx = px - this.points[i].x, dy = py - this.points[i].y;
+                            const d = dx * dx + dy * dy;
+                            if (d < minD) { minD2 = minD; minD = d; closest = i; }
+                            else if (d < minD2) minD2 = d;
+                        }
+                        const edge = 1 - Math.min(1, (Math.sqrt(minD2) - Math.sqrt(minD)) / 15);
+                        const h = (this.points[closest].h + frame * 0.2) % 360;
+                        const l = 20 + 30 * (1 - Math.sqrt(minD) / 300) + edge * 40;
+                        const r2 = l / 100, s2 = 0.8;
+                        const c2 = (1 - Math.abs(2 * r2 - 1)) * s2;
+                        const x2 = c2 * (1 - Math.abs(((h / 60) % 2) - 1));
+                        const m2 = r2 - c2 / 2;
+                        let rr, gg, bb;
+                        if (h < 60) { rr = c2; gg = x2; bb = 0; }
+                        else if (h < 120) { rr = x2; gg = c2; bb = 0; }
+                        else if (h < 180) { rr = 0; gg = c2; bb = x2; }
+                        else if (h < 240) { rr = 0; gg = x2; bb = c2; }
+                        else if (h < 300) { rr = x2; gg = 0; bb = c2; }
+                        else { rr = c2; gg = 0; bb = x2; }
+                        for (let sy = 0; sy < step && py + sy < height; sy++) {
+                            for (let sx = 0; sx < step && px + sx < width; sx++) {
+                                const idx = ((py + sy) * width + (px + sx)) * 4;
+                                data[idx] = (rr + m2) * 255; data[idx+1] = (gg + m2) * 255; data[idx+2] = (bb + m2) * 255; data[idx+3] = 255;
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 29 — DNA Helix
+        // =========================================================
+        const dnaHelix = {
+            name: 'DNA Helix',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.02;
+                const numPoints = 60;
+                const spacing = width / numPoints;
+                for (let i = 0; i < numPoints; i++) {
+                    const x = i * spacing + 20;
+                    const phase = i * 0.2 - t;
+                    const amp = sc * 120;
+                    const y1 = centerY + Math.sin(phase) * amp;
+                    const y2 = centerY - Math.sin(phase) * amp;
+                    const z1 = Math.cos(phase);
+                    const z2 = -z1;
+                    // Verbindungen (Basenpaare)
+                    if (i % 3 === 0) {
+                        const h = (i * 6 + frame * 0.3) % 360;
+                        ctx.strokeStyle = hsl(h, 70, 50, 0.3 + Math.abs(z1) * 0.2);
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+                    }
+                    // Strand 1
+                    const size1 = 4 + z1 * 3;
+                    if (size1 > 0) {
+                        ctx.fillStyle = hsl((180 + frame * 0.2) % 360, 90, 50 + z1 * 20, 0.5 + z1 * 0.3);
+                        ctx.beginPath(); ctx.arc(x, y1, size1, 0, Math.PI * 2); ctx.fill();
+                    }
+                    // Strand 2
+                    const size2 = 4 + z2 * 3;
+                    if (size2 > 0) {
+                        ctx.fillStyle = hsl((300 + frame * 0.2) % 360, 90, 50 + z2 * 20, 0.5 + z2 * 0.3);
+                        ctx.beginPath(); ctx.arc(x, y2, size2, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 30 — Snowfall
+        // =========================================================
+        const snowfall = {
+            name: 'Snowfall',
+            flakes: [],
+            init() {
+                this.flakes = [];
+                for (let i = 0; i < 400; i++) {
+                    this.flakes.push({
+                        x: Math.random() * width, y: Math.random() * height,
+                        r: 1 + Math.random() * 4, speed: 0.5 + Math.random() * 2,
+                        wobble: Math.random() * Math.PI * 2, wobbleSpeed: 0.02 + Math.random() * 0.03,
+                    });
+                }
+            },
+            draw(frame) {
+                if (this.flakes.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,15,0.06)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                for (const f of this.flakes) {
+                    f.y += f.speed;
+                    f.wobble += f.wobbleSpeed;
+                    f.x += Math.sin(f.wobble) * 0.8;
+                    if (f.y > height + 10) { f.y = -10; f.x = Math.random() * width; }
+                    if (f.x < 0) f.x = width; if (f.x > width) f.x = 0;
+                    const alpha = 0.3 + f.r / 5 * 0.5;
+                    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2);
+                    g.addColorStop(0, `rgba(200,220,255,${alpha})`);
+                    g.addColorStop(1, 'transparent');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 2, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 31 — Vortex / Swirl
+        // =========================================================
+        const vortex = {
+            name: 'Vortex',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.06)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.005;
+                const numArms = 5;
+                const dotsPerArm = 200;
+                for (let a = 0; a < numArms; a++) {
+                    const baseAngle = a * (Math.PI * 2 / numArms) + t;
+                    for (let i = 0; i < dotsPerArm; i++) {
+                        const progress = i / dotsPerArm;
+                        const dist = progress * Math.min(width, height) * 0.45;
+                        const spiral = baseAngle + progress * 4 + Math.sin(t * 2 + progress * 5) * 0.3;
+                        const x = centerX + dist * Math.cos(spiral);
+                        const y = centerY + dist * Math.sin(spiral);
+                        const h = (a * 72 + progress * 60 + frame * 0.3) % 360;
+                        const size = 1 + (1 - progress) * 3;
+                        ctx.fillStyle = hsl(h, 90, 55, 0.4 * (1 - progress * 0.5));
+                        ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 32 — Bouncing Balls
+        // =========================================================
+        const bouncingBalls = {
+            name: 'Bouncing Balls',
+            balls: [],
+            init() {
+                this.balls = [];
+                for (let i = 0; i < 25; i++) {
+                    this.balls.push({
+                        x: Math.random() * width, y: Math.random() * height * 0.5,
+                        vx: (Math.random() - 0.5) * 6, vy: 0,
+                        r: sc * (10 + Math.random() * 25), h: Math.random() * 360,
+                    });
+                }
+            },
+            draw(frame) {
+                if (this.balls.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.12)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                for (const b of this.balls) {
+                    b.vy += 0.3;
+                    b.x += b.vx; b.y += b.vy;
+                    if (b.y + b.r > height) { b.y = height - b.r; b.vy *= -0.85; }
+                    if (b.x - b.r < 0) { b.x = b.r; b.vx *= -1; }
+                    if (b.x + b.r > width) { b.x = width - b.r; b.vx *= -1; }
+                    const squash = Math.min(1.3, 1 + Math.abs(b.vy) * 0.02);
+                    ctx.save();
+                    ctx.translate(b.x, b.y);
+                    ctx.scale(1 + (squash - 1) * 0.5, 1 / squash);
+                    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, b.r);
+                    g.addColorStop(0, hsl(b.h, 100, 70, 0.9));
+                    g.addColorStop(0.6, hsl(b.h, 90, 50, 0.5));
+                    g.addColorStop(1, hsl(b.h, 80, 30, 0));
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                    // Schatten
+                    const shadowAlpha = Math.max(0, 0.3 - (height - b.y - b.r) / height);
+                    ctx.fillStyle = `rgba(255,255,255,${shadowAlpha * 0.1})`;
+                    ctx.beginPath();
+                    ctx.ellipse(b.x, height - 2, b.r * 0.8, 3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 33 — Twister Bars
+        // =========================================================
+        const twister = {
+            name: 'Twister',
+            draw(frame) {
+                ctx.fillStyle = 'black';
+                ctx.fillRect(0, 0, width, height);
+                const t = frame * 0.02;
+                const barWidth = sc * 200;
+                const numSlices = height;
+                for (let y = 0; y < numSlices; y += 2) {
+                    const angle = y * 0.01 + t;
+                    const x = centerX + Math.sin(angle) * barWidth * 0.5;
+                    const w = Math.abs(Math.cos(angle)) * barWidth;
+                    const face = Math.cos(angle) > 0 ? 0 : 1;
+                    const h = face === 0 ? (frame * 0.3) % 360 : (frame * 0.3 + 180) % 360;
+                    const light = 30 + Math.abs(Math.cos(angle)) * 40;
+                    ctx.fillStyle = hsl(h, 80, light, 1);
+                    ctx.fillRect(x - w / 2, y, w, 2);
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 34 — Spectrum Analyzer
+        // =========================================================
+        const spectrum = {
+            name: 'Spectrum Analyzer',
+            bars: [],
+            init() {
+                this.bars = [];
+                const numBars = 64;
+                for (let i = 0; i < numBars; i++) {
+                    this.bars.push({ value: 0, peak: 0, peakVel: 0 });
+                }
+            },
+            draw(frame) {
+                if (this.bars.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.fillRect(0, 0, width, height);
+                const t = frame * 0.03;
+                const numBars = this.bars.length;
+                const barW = (width - 20) / numBars - 2;
+                for (let i = 0; i < numBars; i++) {
+                    // Fake-Audio-Daten generieren
+                    const target = (Math.sin(t + i * 0.2) * 0.5 + 0.5) *
+                                   (Math.sin(t * 1.7 + i * 0.5) * 0.3 + 0.7) *
+                                   (Math.cos(t * 0.5 + i * 0.1) * 0.4 + 0.6) *
+                                   height * 0.7;
+                    const b = this.bars[i];
+                    b.value += (target - b.value) * 0.15;
+                    if (b.value > b.peak) { b.peak = b.value; b.peakVel = 0; }
+                    else { b.peakVel += 0.3; b.peak -= b.peakVel; }
+                    if (b.peak < 0) b.peak = 0;
+                    const x = 10 + i * (barW + 2);
+                    const bh = b.value;
+                    const h = (i * 5.5 + frame * 0.2) % 360;
+                    // Bar
+                    const grad = ctx.createLinearGradient(x, height, x, height - bh);
+                    grad.addColorStop(0, hsl(h, 90, 50, 0.9));
+                    grad.addColorStop(0.5, hsl(h + 20, 85, 55, 0.8));
+                    grad.addColorStop(1, hsl(h + 40, 80, 60, 0.6));
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x, height - bh, barW, bh);
+                    // Peak
+                    ctx.fillStyle = hsl(h, 100, 80, 0.9);
+                    ctx.fillRect(x, height - b.peak - 3, barW, 3);
+                    // Reflection
+                    ctx.fillStyle = hsl(h, 80, 40, 0.15);
+                    ctx.fillRect(x, height, barW, bh * 0.3);
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 35 — Circle Packing
+        // =========================================================
+        const circlePacking = {
+            name: 'Circle Packing',
+            circles: [],
+            growing: [],
+            draw(frame) {
+                if (frame % 2 === 0 && this.growing.length < 150) {
+                    let attempts = 0;
+                    while (attempts < 10) {
+                        const nx = Math.random() * width, ny = Math.random() * height;
+                        let valid = true;
+                        for (const c of this.circles) {
+                            const dx = nx - c.x, dy = ny - c.y;
+                            if (Math.sqrt(dx * dx + dy * dy) < c.r + 4) { valid = false; break; }
+                        }
+                        for (const c of this.growing) {
+                            const dx = nx - c.x, dy = ny - c.y;
+                            if (Math.sqrt(dx * dx + dy * dy) < c.r + 4) { valid = false; break; }
+                        }
+                        if (valid) {
+                            this.growing.push({ x: nx, y: ny, r: 2, h: (frame * 0.3 + Math.random() * 60) % 360 });
+                            break;
+                        }
+                        attempts++;
+                    }
+                }
+                // Wachsen
+                for (let i = this.growing.length - 1; i >= 0; i--) {
+                    const g = this.growing[i];
+                    let canGrow = true;
+                    if (g.x - g.r < 0 || g.x + g.r > width || g.y - g.r < 0 || g.y + g.r > height) canGrow = false;
+                    if (canGrow) {
+                        for (const c of this.circles) {
+                            const dx = g.x - c.x, dy = g.y - c.y;
+                            if (Math.sqrt(dx * dx + dy * dy) < g.r + c.r + 2) { canGrow = false; break; }
+                        }
+                    }
+                    if (canGrow) {
+                        for (let j = 0; j < this.growing.length; j++) {
+                            if (j === i) continue;
+                            const o = this.growing[j];
+                            const dx = g.x - o.x, dy = g.y - o.y;
+                            if (Math.sqrt(dx * dx + dy * dy) < g.r + o.r + 2) { canGrow = false; break; }
+                        }
+                    }
+                    if (canGrow && g.r < 80) { g.r += 0.5; }
+                    else { this.circles.push(g); this.growing.splice(i, 1); }
+                }
+                // Reset wenn voll
+                if (this.circles.length > 300) { this.circles = []; this.growing = []; }
+                // Zeichnen
+                ctx.fillStyle = 'black'; ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const all = [...this.circles, ...this.growing];
+                for (const c of all) {
+                    ctx.strokeStyle = hsl(c.h, 80, 55, 0.7);
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.stroke();
+                    const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
+                    g.addColorStop(0, hsl(c.h, 90, 50, 0.15));
+                    g.addColorStop(1, 'transparent');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 36 — Butterfly Curve
+        // =========================================================
+        const butterfly = {
+            name: 'Butterfly Curve',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.04)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.002;
+                const scale = Math.min(width, height) * 0.12;
+                for (let c = 0; c < 3; c++) {
+                    ctx.beginPath();
+                    const h = (frame * 0.2 + c * 120) % 360;
+                    ctx.strokeStyle = hsl(h, 90, 55, 0.5);
+                    ctx.lineWidth = 1.5;
+                    const steps = 600;
+                    for (let i = 0; i <= steps; i++) {
+                        const s = (i / steps) * Math.PI * 12;
+                        const r = Math.exp(Math.sin(s)) - 2 * Math.cos(4 * (s + t + c * 0.3)) + Math.pow(Math.sin((2 * s - Math.PI) / 24), 5);
+                        const x = centerX + r * Math.sin(s) * scale;
+                        const y = centerY - r * Math.cos(s) * scale;
+                        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 37 — Pixel Rain / Digital Rain
+        // =========================================================
+        const pixelRain = {
+            name: 'Pixel Rain',
+            cols: [],
+            init() {
+                this.cols = [];
+                const size = 6;
+                const numCols = Math.ceil(width / size);
+                for (let i = 0; i < numCols; i++) {
+                    this.cols.push({ y: Math.random() * height, speed: 1 + Math.random() * 4, h: Math.random() * 360 });
+                }
+            },
+            draw(frame) {
+                if (this.cols.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.05)';
+                ctx.fillRect(0, 0, width, height);
+                const size = 6;
+                for (let i = 0; i < this.cols.length; i++) {
+                    const c = this.cols[i];
+                    c.y += c.speed;
+                    if (c.y > height) { c.y = -size; c.h = (c.h + 30) % 360; }
+                    const x = i * size;
+                    // Trail
+                    for (let j = 0; j < 15; j++) {
+                        const ty = c.y - j * size;
+                        if (ty < 0 || ty > height) continue;
+                        const alpha = (1 - j / 15) * 0.6;
+                        ctx.fillStyle = hsl(c.h + j * 3, 80, 50 - j * 2, alpha);
+                        ctx.fillRect(x, ty, size - 1, size - 1);
+                    }
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 38 — Radar Sweep
+        // =========================================================
+        const radar = {
+            name: 'Radar',
+            blips: [],
+            init() {
+                this.blips = [];
+                for (let i = 0; i < 20; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const d = Math.random() * 0.9;
+                    this.blips.push({ angle: a, dist: d, bright: 0 });
+                }
+            },
+            draw(frame) {
+                if (this.blips.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.05)';
+                ctx.fillRect(0, 0, width, height);
+                const r = Math.min(width, height) * 0.4;
+                const sweepAngle = frame * 0.02;
+                // Ringe
+                ctx.strokeStyle = hsl(120, 60, 25, 0.3);
+                ctx.lineWidth = 1;
+                for (let i = 1; i <= 4; i++) {
+                    ctx.beginPath(); ctx.arc(centerX, centerY, r * i / 4, 0, Math.PI * 2); ctx.stroke();
+                }
+                // Kreuz
+                ctx.beginPath(); ctx.moveTo(centerX - r, centerY); ctx.lineTo(centerX + r, centerY); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(centerX, centerY - r); ctx.lineTo(centerX, centerY + r); ctx.stroke();
+                // Sweep
+                ctx.globalCompositeOperation = 'lighter';
+                const sweepGrad = ctx.createConicGradient(sweepAngle, centerX, centerY);
+                sweepGrad.addColorStop(0, hsl(120, 90, 40, 0.3));
+                sweepGrad.addColorStop(0.08, hsl(120, 80, 30, 0.05));
+                sweepGrad.addColorStop(0.1, 'transparent');
+                sweepGrad.addColorStop(1, 'transparent');
+                ctx.fillStyle = sweepGrad;
+                ctx.beginPath(); ctx.arc(centerX, centerY, r, 0, Math.PI * 2); ctx.fill();
+                // Blips
+                for (const b of this.blips) {
+                    let angleDiff = ((sweepAngle % (Math.PI * 2)) - b.angle + Math.PI * 2) % (Math.PI * 2);
+                    if (angleDiff < 0.1) b.bright = 1;
+                    else b.bright *= 0.97;
+                    if (b.bright > 0.05) {
+                        const bx = centerX + Math.cos(b.angle) * b.dist * r;
+                        const by = centerY + Math.sin(b.angle) * b.dist * r;
+                        const g = ctx.createRadialGradient(bx, by, 0, bx, by, 8);
+                        g.addColorStop(0, hsl(120, 100, 70, b.bright));
+                        g.addColorStop(1, 'transparent');
+                        ctx.fillStyle = g;
+                        ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 39 — Gravity Sim (N-Body)
+        // =========================================================
+        const gravitySim = {
+            name: 'Gravity Sim',
+            bodies: [],
+            init() {
+                this.bodies = [];
+                for (let i = 0; i < 80; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const d = sc * (50 + Math.random() * 200);
+                    this.bodies.push({
+                        x: centerX + Math.cos(a) * d, y: centerY + Math.sin(a) * d,
+                        vx: Math.sin(a) * 2, vy: -Math.cos(a) * 2,
+                        m: 1 + Math.random() * 3, h: Math.random() * 360,
+                    });
+                }
+            },
+            draw(frame) {
+                if (this.bodies.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.06)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                // Zentraler Attraktor
+                const ax = centerX + Math.sin(frame * 0.005) * sc * 50;
+                const ay = centerY + Math.cos(frame * 0.007) * sc * 30;
+                for (const b of this.bodies) {
+                    const dx = ax - b.x, dy = ay - b.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy) + 10;
+                    const f = 150 / (dist * dist);
+                    b.vx += dx / dist * f; b.vy += dy / dist * f;
+                    b.vx *= 0.999; b.vy *= 0.999;
+                    b.x += b.vx; b.y += b.vy;
+                    // Wrap
+                    if (b.x < 0) b.x += width; if (b.x > width) b.x -= width;
+                    if (b.y < 0) b.y += height; if (b.y > height) b.y -= height;
+                    const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+                    const h = (b.h + speed * 10) % 360;
+                    ctx.fillStyle = hsl(h, 90, 55, 0.7);
+                    ctx.beginPath(); ctx.arc(b.x, b.y, b.m, 0, Math.PI * 2); ctx.fill();
+                }
+                // Attraktor Glow
+                const g = ctx.createRadialGradient(ax, ay, 0, ax, ay, 30);
+                g.addColorStop(0, 'rgba(255,200,100,0.5)');
+                g.addColorStop(1, 'transparent');
+                ctx.fillStyle = g;
+                ctx.beginPath(); ctx.arc(ax, ay, 30, 0, Math.PI * 2); ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 40 — Torus (3D Wireframe)
+        // =========================================================
+        const torus = {
+            name: '3D Torus',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.01;
+                const R = sc * 150, r = sc * 60;
+                const uSteps = 40, vSteps = 20;
+                const cosT = Math.cos(t), sinT = Math.sin(t);
+                const cosT2 = Math.cos(t * 0.7), sinT2 = Math.sin(t * 0.7);
+                for (let i = 0; i < uSteps; i++) {
+                    for (let j = 0; j < vSteps; j++) {
+                        const u = (i / uSteps) * Math.PI * 2;
+                        const v = (j / vSteps) * Math.PI * 2;
+                        let x = (R + r * Math.cos(v)) * Math.cos(u);
+                        let y = (R + r * Math.cos(v)) * Math.sin(u);
+                        let z = r * Math.sin(v);
+                        // Rotate X
+                        let y1 = y * cosT - z * sinT, z1 = y * sinT + z * cosT;
+                        // Rotate Y
+                        let x2 = x * cosT2 + z1 * sinT2, z2 = -x * sinT2 + z1 * cosT2;
+                        const scale = 400 * sc / (400 * sc + z2);
+                        const sx = centerX + x2 * scale;
+                        const sy = centerY + y1 * scale;
+                        const h = (i * 9 + j * 18 + frame * 0.3) % 360;
+                        const bright = (z2 + 250) / 500;
+                        ctx.fillStyle = hsl(h, 80, 50, bright * 0.6);
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, Math.max(1, scale * 2), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 41 — Laser Show
+        // =========================================================
+        const laserShow = {
+            name: 'Laser Show',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.01;
+                const numLasers = 8;
+                for (let i = 0; i < numLasers; i++) {
+                    const angle = t * (1 + i * 0.2) + i * Math.PI / numLasers;
+                    const targetX = centerX + Math.cos(angle * 2.3 + i) * width * 0.6;
+                    const targetY = Math.sin(angle * 1.7 + i * 0.5) * height * 0.3;
+                    const h = (i * 45 + frame * 0.5) % 360;
+                    // Laser beam
+                    ctx.strokeStyle = hsl(h, 100, 55, 0.6);
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(centerX, height); ctx.lineTo(targetX, targetY); ctx.stroke();
+                    // Glow
+                    ctx.strokeStyle = hsl(h, 100, 70, 0.15);
+                    ctx.lineWidth = 8;
+                    ctx.stroke();
+                    // Impact
+                    const ig = ctx.createRadialGradient(targetX, targetY, 0, targetX, targetY, 25);
+                    ig.addColorStop(0, hsl(h, 100, 80, 0.7));
+                    ig.addColorStop(1, 'transparent');
+                    ctx.fillStyle = ig;
+                    ctx.beginPath(); ctx.arc(targetX, targetY, 25, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 42 — Conway's Game of Life
+        // =========================================================
+        const gameOfLife = {
+            name: "Game of Life",
+            grid: null, cellSize: 6, gw: 0, gh: 0,
+            init() {
+                this.cellSize = 6;
+                this.gw = Math.ceil(width / this.cellSize);
+                this.gh = Math.ceil(height / this.cellSize);
+                this.grid = new Uint8Array(this.gw * this.gh);
+                // Random fill
+                for (let i = 0; i < this.grid.length; i++) this.grid[i] = Math.random() < 0.3 ? 1 : 0;
+            },
+            draw(frame) {
+                if (!this.grid || this.gw !== Math.ceil(width / this.cellSize)) this.init();
+                // Update every 4 frames
+                if (frame % 4 === 0) {
+                    const next = new Uint8Array(this.gw * this.gh);
+                    for (let y = 0; y < this.gh; y++) {
+                        for (let x = 0; x < this.gw; x++) {
+                            let n = 0;
+                            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                                if (dx === 0 && dy === 0) continue;
+                                const nx = (x + dx + this.gw) % this.gw, ny = (y + dy + this.gh) % this.gh;
+                                n += this.grid[ny * this.gw + nx];
+                            }
+                            const i = y * this.gw + x;
+                            if (this.grid[i]) next[i] = (n === 2 || n === 3) ? 1 : 0;
+                            else next[i] = n === 3 ? 1 : 0;
+                        }
+                    }
+                    this.grid = next;
+                    // Prevent stagnation
+                    if (frame % 400 === 0) {
+                        for (let i = 0; i < 50; i++) {
+                            this.grid[Math.floor(Math.random() * this.grid.length)] = 1;
+                        }
+                    }
+                }
+                ctx.fillStyle = 'black'; ctx.fillRect(0, 0, width, height);
+                for (let y = 0; y < this.gh; y++) {
+                    for (let x = 0; x < this.gw; x++) {
+                        if (this.grid[y * this.gw + x]) {
+                            const h = (x * 2 + y * 3 + frame * 0.2) % 360;
+                            ctx.fillStyle = hsl(h, 80, 50, 0.8);
+                            ctx.fillRect(x * this.cellSize, y * this.cellSize, this.cellSize - 1, this.cellSize - 1);
+                        }
+                    }
+                }
+            }
+        };
+
+        // =========================================================
+        //  Demo 43 — Ripple Interference
+        // =========================================================
+        const rippleInterference = {
+            name: 'Ripple Interference',
+            draw(frame) {
+                const t = frame * 0.04;
+                const step = 4;
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                const sources = [
+                    { x: centerX - sc * 150, y: centerY },
+                    { x: centerX + sc * 150, y: centerY },
+                    { x: centerX, y: centerY - sc * 130 },
+                ];
+                for (let py = 0; py < height; py += step) {
+                    for (let px = 0; px < width; px += step) {
+                        let v = 0;
+                        for (const s of sources) {
+                            const dx = px - s.x, dy = py - s.y;
+                            const d = Math.sqrt(dx * dx + dy * dy);
+                            v += Math.sin(d * 0.05 - t);
+                        }
+                        v /= sources.length;
+                        const r = Math.floor(128 + 127 * Math.sin(v * Math.PI + t * 0.2));
+                        const g = Math.floor(128 + 127 * Math.sin(v * Math.PI + 2 + t * 0.15));
+                        const b = Math.floor(128 + 127 * Math.sin(v * Math.PI + 4 + t * 0.3));
+                        for (let sy = 0; sy < step && py + sy < height; sy++) {
+                            for (let sx = 0; sx < step && px + sx < width; sx++) {
+                                const idx = ((py + sy) * width + (px + sx)) * 4;
+                                data[idx] = r; data[idx+1] = g; data[idx+2] = b; data[idx+3] = 255;
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 44 — Smoke / Nebula
+        // =========================================================
+        const nebula = {
+            name: 'Nebula',
+            particles: [],
+            init() {
+                this.particles = [];
+                for (let i = 0; i < 300; i++) {
+                    this.particles.push({
+                        x: Math.random() * width, y: Math.random() * height,
+                        r: sc * (30 + Math.random() * 80),
+                        vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+                        h: Math.random() * 360, alpha: 0.01 + Math.random() * 0.03,
+                    });
+                }
+            },
+            draw(frame) {
+                if (this.particles.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.02)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.003;
+                for (const p of this.particles) {
+                    p.x += p.vx + Math.sin(t + p.y * 0.005) * 0.3;
+                    p.y += p.vy + Math.cos(t + p.x * 0.005) * 0.3;
+                    if (p.x < -p.r) p.x = width + p.r;
+                    if (p.x > width + p.r) p.x = -p.r;
+                    if (p.y < -p.r) p.y = height + p.r;
+                    if (p.y > height + p.r) p.y = -p.r;
+                    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+                    const h = (p.h + frame * 0.05) % 360;
+                    g.addColorStop(0, hsl(h, 70, 50, p.alpha));
+                    g.addColorStop(0.5, hsl(h + 30, 60, 35, p.alpha * 0.5));
+                    g.addColorStop(1, 'transparent');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 45 — Sine Dots (Dot-Plasma)
+        // =========================================================
+        const sineDots = {
+            name: 'Sine Dots',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.015;
+                const cols = 40, rows = 30;
+                const spacingX = width / cols, spacingY = height / rows;
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const bx = c * spacingX + spacingX / 2;
+                        const by = r * spacingY + spacingY / 2;
+                        const dx = Math.sin(c * 0.3 + t * 2) * 15 + Math.cos(r * 0.2 + t) * 10;
+                        const dy = Math.cos(c * 0.2 + t * 1.5) * 10 + Math.sin(r * 0.3 + t * 0.8) * 15;
+                        const x = bx + dx, y = by + dy;
+                        const v = Math.sin(c * 0.2 + t) * Math.cos(r * 0.3 + t * 0.7);
+                        const size = 3 + v * 3;
+                        const h = (c * 8 + r * 12 + frame * 0.4) % 360;
+                        ctx.fillStyle = hsl(h, 90, 55, 0.7);
+                        ctx.beginPath(); ctx.arc(x, y, Math.max(1, size), 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 46 — Hypnotic Rings
+        // =========================================================
+        const hypnoticRings = {
+            name: 'Hypnotic Rings',
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.08)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                const t = frame * 0.01;
+                const numRings = 20;
+                for (let i = 0; i < numRings; i++) {
+                    const phase = t + i * 0.3;
+                    const r = sc * (30 + i * 25 + Math.sin(phase) * 15);
+                    const ox = centerX + Math.sin(t * 0.5 + i * 0.2) * 30;
+                    const oy = centerY + Math.cos(t * 0.3 + i * 0.15) * 20;
+                    const h = (i * 18 + frame * 0.4) % 360;
+                    ctx.strokeStyle = hsl(h, 85, 55, 0.4);
+                    ctx.lineWidth = 3 + Math.sin(phase * 2) * 1.5;
+                    ctx.beginPath(); ctx.arc(ox, oy, r, 0, Math.PI * 2); ctx.stroke();
+                    // Inner glow
+                    ctx.strokeStyle = hsl(h, 100, 75, 0.1);
+                    ctx.lineWidth = 10;
+                    ctx.stroke();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 47 — Warp Speed (Hyperspace)
+        // =========================================================
+        const warpSpeed = {
+            name: 'Warp Speed',
+            lines: [],
+            init() {
+                this.lines = [];
+                for (let i = 0; i < 200; i++) this.lines.push(this.newLine());
+            },
+            newLine() {
+                const a = Math.random() * Math.PI * 2;
+                return { angle: a, z: Math.random() * 1000, speed: 5 + Math.random() * 15, h: Math.random() * 360 };
+            },
+            draw(frame) {
+                if (this.lines.length === 0) this.init();
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                for (const l of this.lines) {
+                    const z1 = l.z, z2 = l.z + 80;
+                    l.z -= l.speed;
+                    if (l.z <= 1) Object.assign(l, this.newLine());
+                    const fovW = sc * 200;
+                    const r1 = 500 / z1, r2 = 500 / z2;
+                    const x1 = centerX + Math.cos(l.angle) * r1 * fovW;
+                    const y1 = centerY + Math.sin(l.angle) * r1 * fovW;
+                    const x2 = centerX + Math.cos(l.angle) * r2 * fovW;
+                    const y2 = centerY + Math.sin(l.angle) * r2 * fovW;
+                    if (x1 < -10 || x1 > width + 10 || y1 < -10 || y1 > height + 10) continue;
+                    const alpha = Math.min(1, (1 - l.z / 1000));
+                    ctx.strokeStyle = hsl(l.h, 70, 60, alpha * 0.6);
+                    ctx.lineWidth = Math.max(0.5, r1 * 3);
+                    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x1, y1); ctx.stroke();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 48 — Reaction Diffusion (vereinfacht)
+        // =========================================================
+        const reactionDiffusion = {
+            name: 'Reaction Diffusion',
+            gridA: null, gridB: null, rw: 0, rh: 0, scale: 4,
+            init() {
+                this.rw = Math.ceil(width / this.scale);
+                this.rh = Math.ceil(height / this.scale);
+                this.gridA = new Float32Array(this.rw * this.rh).fill(1);
+                this.gridB = new Float32Array(this.rw * this.rh).fill(0);
+                // Seed
+                for (let i = 0; i < 10; i++) {
+                    const sx = Math.floor(Math.random() * this.rw);
+                    const sy = Math.floor(Math.random() * this.rh);
+                    for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+                        const nx = sx + dx, ny = sy + dy;
+                        if (nx >= 0 && nx < this.rw && ny >= 0 && ny < this.rh) {
+                            this.gridB[ny * this.rw + nx] = 1;
+                        }
+                    }
+                }
+            },
+            draw(frame) {
+                if (!this.gridA || this.rw !== Math.ceil(width / this.scale)) this.init();
+                const dA = 1.0, dB = 0.5, feed = 0.055, kill = 0.062;
+                const steps = 4;
+                for (let s = 0; s < steps; s++) {
+                    const nextA = new Float32Array(this.rw * this.rh);
+                    const nextB = new Float32Array(this.rw * this.rh);
+                    for (let y = 1; y < this.rh - 1; y++) {
+                        for (let x = 1; x < this.rw - 1; x++) {
+                            const i = y * this.rw + x;
+                            const a = this.gridA[i], b = this.gridB[i];
+                            const lapA = this.gridA[i-1] + this.gridA[i+1] + this.gridA[i-this.rw] + this.gridA[i+this.rw] - 4 * a;
+                            const lapB = this.gridB[i-1] + this.gridB[i+1] + this.gridB[i-this.rw] + this.gridB[i+this.rw] - 4 * b;
+                            nextA[i] = Math.min(1, Math.max(0, a + dA * lapA * 0.2 - a * b * b + feed * (1 - a)));
+                            nextB[i] = Math.min(1, Math.max(0, b + dB * lapB * 0.2 + a * b * b - (kill + feed) * b));
+                        }
+                    }
+                    this.gridA = nextA; this.gridB = nextB;
+                }
+                // Re-seed periodically
+                if (frame % 300 === 0) {
+                    for (let i = 0; i < 5; i++) {
+                        const sx = Math.floor(Math.random() * this.rw);
+                        const sy = Math.floor(Math.random() * this.rh);
+                        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+                            const nx = sx + dx, ny = sy + dy;
+                            if (nx >= 0 && nx < this.rw && ny >= 0 && ny < this.rh) {
+                                this.gridB[ny * this.rw + nx] = 1;
+                            }
+                        }
+                    }
+                }
+                const imgData = ctx.createImageData(width, height);
+                const data = imgData.data;
+                for (let py = 0; py < height; py++) {
+                    const gy = Math.min(Math.floor(py / this.scale), this.rh - 1);
+                    for (let px = 0; px < width; px++) {
+                        const gx = Math.min(Math.floor(px / this.scale), this.rw - 1);
+                        const a = this.gridA[gy * this.rw + gx];
+                        const b = this.gridB[gy * this.rw + gx];
+                        const v = a - b;
+                        const hue = (v * 200 + 200 + frame * 0.1) % 360;
+                        const idx = (py * width + px) * 4;
+                        data[idx] = Math.floor(Math.max(0, v) * 200 + b * 80);
+                        data[idx+1] = Math.floor(Math.max(0, v) * 180 + b * 120);
+                        data[idx+2] = Math.floor(b * 255);
+                        data[idx+3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        };
+
+        // =========================================================
+        //  Demo 49 — Particle Fireworks
+        // =========================================================
+        const fireworks = {
+            name: 'Fireworks',
+            rockets: [], sparks: [],
+            draw(frame) {
+                ctx.fillStyle = 'rgba(0,0,0,0.08)';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+                // Neue Rakete
+                if (frame % 40 === 0 || this.rockets.length === 0) {
+                    this.rockets.push({
+                        x: width * (0.2 + Math.random() * 0.6), y: height,
+                        vx: (Math.random() - 0.5) * 2, vy: -8 - Math.random() * 5,
+                        h: Math.random() * 360, fuse: 40 + Math.random() * 30,
+                    });
+                }
+                for (let i = this.rockets.length - 1; i >= 0; i--) {
+                    const r = this.rockets[i];
+                    r.x += r.vx; r.y += r.vy; r.vy += 0.05; r.fuse--;
+                    ctx.fillStyle = hsl(r.h, 100, 80, 0.8);
+                    ctx.beginPath(); ctx.arc(r.x, r.y, 2, 0, Math.PI * 2); ctx.fill();
+                    if (r.fuse <= 0) {
+                        // Explosion
+                        const num = 60 + Math.floor(Math.random() * 40);
+                        for (let j = 0; j < num; j++) {
+                            const a = Math.random() * Math.PI * 2;
+                            const sp = 1 + Math.random() * 5;
+                            this.sparks.push({
+                                x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+                                life: 1, decay: 0.01 + Math.random() * 0.02, h: r.h + (Math.random() - 0.5) * 40,
+                            });
+                        }
+                        this.rockets.splice(i, 1);
+                    }
+                }
+                for (let i = this.sparks.length - 1; i >= 0; i--) {
+                    const s = this.sparks[i];
+                    s.x += s.vx; s.y += s.vy; s.vy += 0.04; s.vx *= 0.98; s.vy *= 0.98;
+                    s.life -= s.decay;
+                    if (s.life <= 0) { this.sparks.splice(i, 1); continue; }
+                    ctx.fillStyle = hsl(s.h, 90, 60, s.life);
+                    ctx.beginPath(); ctx.arc(s.x, s.y, 2 * s.life, 0, Math.PI * 2); ctx.fill();
+                }
+                if (this.sparks.length > 2000) this.sparks.splice(0, this.sparks.length - 2000);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo 50 — Retro Demoscene Scroller (Starfield + Text + Bars)
+        // =========================================================
+        const demosceneCombo = {
+            name: 'Demoscene Intro',
+            draw(frame) {
+                ctx.fillStyle = 'black';
+                ctx.fillRect(0, 0, width, height);
+                const t = frame * 0.01;
+                // Hintergrund-Sterne
+                for (let i = 0; i < 100; i++) {
+                    const sx = (i * 197.3 + frame * (0.5 + (i % 3) * 0.3)) % width;
+                    const sy = (i * 131.7) % height;
+                    const b = 0.3 + 0.4 * Math.sin(frame * 0.02 + i);
+                    ctx.fillStyle = `rgba(255,255,255,${b})`;
+                    ctx.fillRect(sx, sy, 1 + (i % 2), 1);
+                }
+                // Copper Bars oben
+                ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 5; i++) {
+                    const by = 30 + Math.sin(t * 3 + i * 1.2) * 60 + i * 15;
+                    for (let l = -15; l <= 15; l++) {
+                        const y = by + l;
+                        const intensity = 1 - Math.abs(l) / 15;
+                        ctx.fillStyle = hsl((i * 60 + frame * 0.5) % 360, 80, intensity * 50, intensity * 0.5);
+                        ctx.fillRect(0, y, width, 1);
+                    }
+                }
+                // Scrolltext unten
+                const text = '  >>> WELCOME TO THE RETRO DEMO COLLECTION <<< 50 AMAZING EFFECTS >>> PRESS SPACE TO SWITCH >>> GREETS TO ALL SCENERS <<<   ';
+                const fontSize = Math.round(sc * 40);
+                ctx.font = `bold ${fontSize}px 'Courier New', monospace`;
+                const scrollX = width - (frame * 4) % (text.length * fontSize * 0.6 + width);
+                for (let i = 0; i < text.length; i++) {
+                    const cx = scrollX + i * fontSize * 0.6;
+                    if (cx < -fontSize || cx > width + fontSize) continue;
+                    const cy = height - 50 + Math.sin(t * 3 + i * 0.25) * 20;
+                    const h = (frame * 0.5 + i * 6) % 360;
+                    ctx.fillStyle = hsl(h, 90, 65, 0.9);
+                    ctx.shadowColor = hsl(h, 100, 50, 1);
+                    ctx.shadowBlur = 15;
+                    ctx.fillText(text[i], cx, cy);
+                }
+                ctx.shadowBlur = 0;
+                // Rotierende Formen in der Mitte
+                ctx.save();
+                ctx.translate(centerX, centerY - 20);
+                for (let s = 0; s < 6; s++) {
+                    ctx.rotate(t + s * Math.PI / 3);
+                    const dist = 80 + 30 * Math.sin(t * 2 + s);
+                    ctx.strokeStyle = hsl((s * 60 + frame * 0.3) % 360, 90, 60, 0.5);
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-15 + dist, -15, 30, 30);
+                }
+                ctx.restore();
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+
+        // =========================================================
+        //  Demo-Verwaltung & Hauptschleife
+        // =========================================================
+        const demos = [
+            milkdrop, plasma, starfield, matrix, fire, metaballs, rotozoom, tunnel, moire, lissajous,
+            copperBars, sineScroller, particleFountain, julia, waterRipples, dotTunnel, oscilloscope, spirograph, landscape, kaleidoscope,
+            wireframeCube, aurora, fractalTree, lightning, pendulumWave, synthwave, galaxy, voronoi, dnaHelix, snowfall,
+            vortex, bouncingBalls, twister, spectrum, circlePacking, butterfly, pixelRain, radar, gravitySim, torus,
+            laserShow, gameOfLife, rippleInterference, nebula, sineDots, hypnoticRings, warpSpeed, reactionDiffusion, fireworks, demosceneCombo
+        ];
+        let currentDemo = 0;
+        let frame = 0;
+
+        function switchDemo(direction) {
+            currentDemo = (currentDemo + direction + demos.length) % demos.length;
+            // Canvas zurücksetzen
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, width, height);
+            frame = 0;
+            colorShift = 0;
+            showDemoName();
+        }
+
+        const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+        function showDemoName() {
+            const hint = isMobile ? 'Swipe links/rechts' : 'Leertaste / Pfeiltasten';
+            overlay.textContent = `[${currentDemo + 1}/${demos.length}]  ${demos[currentDemo].name}  —  ${hint}`;
+            overlay.style.opacity = 1;
+            clearTimeout(showDemoName._timer);
+            showDemoName._timer = setTimeout(() => overlay.style.opacity = 0, 2500);
+        }
+
+        // Tastatur-Steuerung
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowRight') {
+                e.preventDefault();
+                switchDemo(1);
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                switchDemo(-1);
+            }
+        });
+
+        // Touch / Swipe-Steuerung
+        let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            const t = e.touches[0];
+            touchStartX = t.clientX;
+            touchStartY = t.clientY;
+            touchStartTime = Date.now();
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.clientX - touchStartX;
+            const dy = t.clientY - touchStartY;
+            const dt = Date.now() - touchStartTime;
+            const absDx = Math.abs(dx), absDy = Math.abs(dy);
+
+            // Swipe erkennen: mindestens 40px horizontal, mehr horizontal als vertikal, unter 500ms
+            if (absDx > 40 && absDx > absDy * 1.2 && dt < 500) {
+                switchDemo(dx < 0 ? 1 : -1); // Links-Swipe = nächste, Rechts-Swipe = vorherige
+            }
+        }, { passive: true });
+
+        // Tap für nächste Demo (falls kein Swipe)
+        canvas.addEventListener('click', (e) => {
+            // Nur auf Touch-Geräten als Fallback
+            if (!isMobile) return;
+        });
+
+        showDemoName();
+
+        function animate() {
+            demos[currentDemo].draw(frame);
+            colorShift += 0.5;
+            frame++;
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
